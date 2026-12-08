@@ -62,14 +62,14 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
 	github.com/stretchr/testify v1.12.1
-	github.com/vbauerster/mpb/v8 v8.16.3
+	github.com/vbauerster/mpb/v8 v8.17.0
 	github.com/vishvananda/netlink v1.3.1
-	go.etcd.io/bbolt v1.5.0
+	go.etcd.io/bbolt v1.5.1
 	go.podman.io/buildah v1.46.1-0.20261105161110-1e24bfdd3f14
-	go.podman.io/common v0.70.1-0.20261203172615-3679c607fdb1
-	go.podman.io/image/v5 v5.42.2-0.20261203172615-3679c607fdb1
-	go.podman.io/storage v1.65.2-0.20261203172615-3679c607fdb1
-	golang.org/x/crypto v0.59.0
+	go.podman.io/common v0.70.1-0.20261205053309-67e03cef1ddb
+	go.podman.io/image/v5 v5.42.2-0.20261205053309-67e03cef1ddb
+	go.podman.io/storage v1.65.2-0.20261205053309-67e03cef1ddb
+	golang.org/x/crypto v0.60.0
 	golang.org/x/net v0.63.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.50.0
@@ -186,7 +186,7 @@ require (
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
-	golang.org/x/tools v0.52.0 // indirect
+	golang.org/x/tools v0.53.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20260928230214-8a89bd6388cc // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260928230214-8a89bd6388cc // indirect
 	gopkg.in/tomb.v1 v1.0.0-20141024135613-dd632973f1e7 // indirect
