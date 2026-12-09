@@ -1092,6 +1092,40 @@ t POST containers/create?platform=linux/aarch64 \
   Image=$IMAGE \
   404
 
+# 28193: podman --remote exec ignores empty detach keys (explicitly disable detach).
+# Previously the JSON decoder could not distinguish an absent field from an
+# explicitly-empty one, so DetachKeys:"" was silently ignored.
+podman run -d --name exec-detach-keys-test $IMAGE top
+
+# Without DetachKeys the system default must be preserved (non-empty).
+t POST containers/exec-detach-keys-test/exec \
+  Cmd='["true"]' \
+  201 \
+  .Id~[0-9a-f]\\{64\\}
+eid=$(jq -r '.Id' <<<"$output")
+t GET exec/$eid/json 200
+jq -e '.DetachKeys != ""' <<<"$output"
+
+# Explicitly empty DetachKeys disables detach - exec create must accept it.
+t POST containers/exec-detach-keys-test/exec \
+  Cmd='["true"]' \
+  DetachKeys='' \
+  201 \
+  .Id~[0-9a-f]\\{64\\}
+eid=$(jq -r '.Id' <<<"$output")
+t GET exec/$eid/json 200 .DetachKeys=''
+
+# A non-empty DetachKeys must be stored and returned by inspect.
+t POST containers/exec-detach-keys-test/exec \
+  Cmd='["true"]' \
+  DetachKeys='ctrl-c' \
+  201 \
+  .Id~[0-9a-f]\\{64\\}
+eid=$(jq -r '.Id' <<<"$output")
+t GET exec/$eid/json 200 .DetachKeys='ctrl-c'
+
+podman rm -f exec-detach-keys-test
+
 # test apiv2 create container with oci_runtime option :- https://github.com/containers/podman/issues/28429
 oci_runtimes=('runc' 'crun')
 
@@ -1297,3 +1331,51 @@ eid=$(jq -r '.Id' <<<"$output")
 t POST exec/$eid/start 200
 like "$(tr -d \\0 < $WORKDIR/curl.result.out)" ".*${PODMAN_TEST_IMAGE_TAG}$" "/vol/testimage-id existed"
 t DELETE containers/$cid?force=true 204
+
+# Container-wide Config.MacAddress is rejected for API >= 1.52 (and unversioned);
+# clients must use NetworkingConfig.EndpointsConfig instead.
+podman network create mactest
+
+t POST /v1.52/containers/create?name=mac_v152_reject \
+  Image=$IMAGE \
+  Cmd='["true"]' \
+  MacAddress=02:42:ac:11:00:02 \
+  400 \
+  .message="container-wide MAC address no longer supported; use endpoint-specific MAC address instead"
+
+t POST /containers/create?name=mac_unversioned_reject \
+  Image=$IMAGE \
+  Cmd='["true"]' \
+  MacAddress=02:42:ac:11:00:02 \
+  400 \
+  .message="container-wide MAC address no longer supported; use endpoint-specific MAC address instead"
+
+# Endpoint-specific MacAddress works on API >= 1.52 without a warning
+t POST /v1.52/containers/create?name=mac_v152_endpoint \
+  Image=$IMAGE \
+  Cmd='["top"]' \
+  NetworkingConfig='{"EndpointsConfig":{"mactest":{"MacAddress":"02:42:ac:11:00:02"}}}' \
+  201 \
+  .Warnings\|length=0
+cid=$(jq -r '.Id' <<<"$output")
+t POST containers/$cid/start 204
+t GET containers/$cid/json 200 \
+  .NetworkSettings.Networks.mactest.MacAddress=02:42:ac:11:00:02
+t DELETE containers/$cid?force=true 204
+
+# Container-wide MacAddress still works for API 1.44..1.51 with a deprecation warning
+t POST /v1.51/containers/create?name=mac_v151_compat \
+  Image=$IMAGE \
+  Cmd='["top"]' \
+  MacAddress=02:42:ac:11:00:03 \
+  NetworkingConfig='{"EndpointsConfig":{"mactest":{}}}' \
+  201 \
+  .Warnings\|length=1 \
+  .Warnings[0]="The container-wide MacAddress field is now deprecated. It should be specified in EndpointsConfig instead."
+cid=$(jq -r '.Id' <<<"$output")
+t POST containers/$cid/start 204
+t GET containers/$cid/json 200 \
+  .NetworkSettings.Networks.mactest.MacAddress=02:42:ac:11:00:03
+t DELETE containers/$cid?force=true 204
+
+podman network rm -f mactest
