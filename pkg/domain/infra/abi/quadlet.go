@@ -13,6 +13,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/sirupsen/logrus"
@@ -32,12 +33,17 @@ func (ic *ContainerEngine) QuadletInstall(ctx context.Context, pathsOrURLs []str
 		return nil, fmt.Errorf("at least one quadlet file path needed")
 	}
 
-	// Fail if systemd isn't available to the current user
-	conn, err := systemd.ConnectToDBUS()
-	if err != nil {
-		return nil, fmt.Errorf("connecting to systemd dbus: %w", err)
+	// Fail early if a systemd reload is requested but systemd isn't available to the current user.
+	// Without a reload systemd is not needed (for example in a container image build).
+	reloadSystemd := func(context.Context) error { return nil }
+	if options.ReloadSystemd {
+		conn, err := systemd.ConnectToDBUS()
+		if err != nil {
+			return nil, fmt.Errorf("connecting to systemd dbus: %w", err)
+		}
+		defer conn.Close()
+		reloadSystemd = conn.ReloadContext
 	}
-	defer conn.Close()
 
 	// Fail if the Quadlet binary cannot be found
 	cfg, err := config.Default()
@@ -161,10 +167,8 @@ func (ic *ContainerEngine) QuadletInstall(ctx context.Context, pathsOrURLs []str
 	}
 
 	// TODO: Should we still do this if the above validation errored?
-	if options.ReloadSystemd {
-		if err := conn.ReloadContext(ctx); err != nil {
-			return &installReport, fmt.Errorf("reloading systemd: %w", err)
-		}
+	if err := reloadSystemd(ctx); err != nil {
+		return &installReport, fmt.Errorf("reloading systemd: %w", err)
 	}
 
 	return &installReport, nil
@@ -626,11 +630,23 @@ func (ic *ContainerEngine) QuadletRemove(ctx context.Context, quadlets []string,
 				quadlets = append(quadlets, unit.Name)
 			}
 		}
-		// Add all application if recursive is true
-		if options.Recursive {
-			for application := range applications {
+		// Always consider applications so that --all also tries to remove
+		// them. Removing an application (and the Quadlets it owns) requires
+		// --recursive; without it we record an error for the application
+		// instead of silently leaving it in place. This makes --all report
+		// exactly which Quadlets could not be removed rather than quietly
+		// skipping applications.
+		for application, appQuadlets := range applications {
+			if options.Recursive {
 				quadlets = append(quadlets, application)
+				continue
 			}
+			names := make([]string, 0, len(appQuadlets))
+			for _, u := range appQuadlets {
+				names = append(names, u.Name)
+			}
+			sort.Strings(names)
+			report.Errors[application] = fmt.Errorf("refusing to remove application %q: recursive option is not set (Quadlets not removed: %s)", application, strings.Join(names, ", "))
 		}
 	}
 
@@ -682,11 +698,13 @@ func (ic *ContainerEngine) QuadletRemove(ctx context.Context, quadlets []string,
 
 		// delete an application
 		if len(applications[applicationName]) == 0 {
-			return nil, fmt.Errorf("no such application %q", applicationName)
+			report.Errors[quadlet] = fmt.Errorf("quadlet %q belongs to application %q which does not exist", quadlet, applicationName)
+			continue
 		}
 
 		if !options.Recursive {
-			return nil, fmt.Errorf("refusing to remove application %q: recursive option is not set", applicationName)
+			report.Errors[quadlet] = fmt.Errorf("refusing to remove application %q: recursive option is not set", applicationName)
+			continue
 		}
 
 		removeFailed := false

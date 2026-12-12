@@ -246,7 +246,7 @@ EOF
 
 @test "quadlet verb - install multiple files from directory and remove by app name" {
     # Create a directory for multiple quadlet files
-    local app_name="test-app-$(safe_name)"
+    local app_name="test-app-$(safename)"
     local quadlet_dir="$PODMAN_TMPDIR/$app_name"
     mkdir -p $quadlet_dir
 
@@ -325,7 +325,7 @@ EOF
 
 @test "quadlet verb - install multiple files from directory and remove by file" {
     # Create a directory for multiple quadlet files
-    local app_name="test-app-$(safe_name)"
+    local app_name="test-app-$(safename)"
     local quadlet_dir="$PODMAN_TMPDIR/$app_name"
     mkdir -p $quadlet_dir
 
@@ -418,7 +418,7 @@ EOF
 @test "quadlet verb - install from URL" {
     # Create a directory for multiple quadlet files
     echo READY > $PODMAN_TMPDIR/ready
-    local quadlet_dir="$PODMAN_TMPDIR/quadlet_diri_$(safe_name)"
+    local quadlet_dir="$PODMAN_TMPDIR/quadlet_diri_$(safename)"
     mkdir -p $quadlet_dir
 
     cat > $quadlet_dir/basic.container <<EOF
@@ -565,6 +565,46 @@ EOF
 
     # Clean up
     run_podman quadlet rm reload-test-install.container
+}
+
+# https://github.com/podman-container-tools/podman/issues/30441
+@test "quadlet verb - install with --reload-systemd=false does not need systemd" {
+    # Rootless podman finds systemd via $XDG_RUNTIME_DIR/systemd/private,
+    # which this test hides by changing its value.
+    skip_if_not_rootless "test hides systemd via XDG_RUNTIME_DIR, rootless only"
+
+    local install_dir=$(get_quadlet_install_dir)
+    local quadlet_name=qnosystemd-$(safename).container
+    local quadlet_file=$PODMAN_TMPDIR/$quadlet_name
+    cat > $quadlet_file <<EOF
+[Container]
+Image=$IMAGE
+EOF
+
+    # Same runtime dir as usual (symlinks, so podman state is shared)
+    # but without systemd's socket, as in a container image build.
+    local tmp_run=$PODMAN_TMPDIR/run-nosystemd
+    mkdir $tmp_run
+    for f in $XDG_RUNTIME_DIR/*; do
+        if [[ $(basename $f) != "systemd" ]]; then
+            ln -s $f $tmp_run/
+        fi
+    done
+
+    # A reload needs systemd, so this must fail before installing anything
+    XDG_RUNTIME_DIR=$tmp_run run_podman 125 quadlet install --reload-systemd=true $quadlet_file
+    assert "$output" =~ "connecting to systemd dbus" "install with --reload-systemd=true needs systemd"
+    if [[ -e "$install_dir/$quadlet_name" ]]; then
+        die "$quadlet_name should not be installed when systemd is unreachable"
+    fi
+
+    # Without a reload, systemd is not needed
+    XDG_RUNTIME_DIR=$tmp_run run_podman quadlet install --reload-systemd=false $quadlet_file
+    assert "$output" =~ "$quadlet_name" "install output should contain quadlet name"
+    run_podman quadlet print $quadlet_name
+    assert "$output" == "$(<$quadlet_file)" "installed quadlet matches quadlet file"
+
+    run_podman quadlet rm $quadlet_name
 }
 
 
@@ -801,4 +841,74 @@ EOF
 
     # Cleanup: Remove the installed quadlet
     run_podman quadlet rm long.container
+}
+
+@test "quadlet verb - rm --all reports errors for applications without --recursive" {
+    # A standalone quadlet (not part of any application)
+    local standalone_file=$PODMAN_TMPDIR/rm-all-app-standalone.container
+    cat > $standalone_file <<EOF
+[Container]
+Image=$IMAGE
+Exec=sh -c "echo STARTED STANDALONE; trap 'exit' SIGTERM; while :; do sleep 0.1; done"
+EOF
+
+    # An application made of two quadlets
+    local app_name="rm-all-app-$(safename)"
+    local app_dir="$PODMAN_TMPDIR/$app_name"
+    mkdir -p $app_dir
+    cat > $app_dir/one.container <<EOF
+[Container]
+Image=$IMAGE
+Exec=sh -c "echo STARTED ONE; trap 'exit' SIGTERM; while :; do sleep 0.1; done"
+EOF
+    cat > $app_dir/two.container <<EOF
+[Container]
+Image=$IMAGE
+Exec=sh -c "echo STARTED TWO; trap 'exit' SIGTERM; while :; do sleep 0.1; done"
+EOF
+
+    # Install the standalone quadlet and the application
+    run_podman quadlet install $standalone_file
+    assert $status -eq 0 "quadlet install of standalone should succeed"
+
+    run_podman quadlet install --application=$app_name $app_dir
+    assert $status -eq 0 "quadlet install of application should succeed"
+
+    # Verify everything is installed
+    run_podman quadlet list
+    assert "$output" =~ "rm-all-app-standalone.container" "list should contain the standalone quadlet"
+    assert "$output" =~ "one.container" "list should contain the application's one.container"
+    assert "$output" =~ "two.container" "list should contain the application's two.container"
+
+    # rm --all without --recursive must remove the standalone quadlet, but must
+    # fail (and report the error) for the application instead of silently
+    # skipping it.
+    run_podman 125 quadlet rm --all
+    assert "$output" =~ "$app_name" "rm --all should mention the application it could not remove"
+    assert "$output" =~ "recursive option is not set" "rm --all should explain the application requires --recursive"
+    assert "$output" =~ "some quadlets could not be removed" "rm --all should indicate not everything was removed"
+
+    # The standalone quadlet should be gone, the application's quadlets should remain
+    run_podman quadlet list
+    assert "$output" !~ "rm-all-app-standalone.container" "standalone quadlet should have been removed by --all"
+    assert "$output" =~ "one.container" "application quadlet one.container should still exist"
+    assert "$output" =~ "two.container" "application quadlet two.container should still exist"
+
+    # The application directory should still be on disk
+    local install_dir=$(get_quadlet_install_dir)
+    if ! test -d "$install_dir/$app_name"; then
+        die "application directory should still exist after failed --all removal"
+    fi
+
+    # Now remove everything, including applications
+    run_podman quadlet rm --all --recursive
+    assert $status -eq 0 "quadlet rm --all --recursive should succeed"
+
+    run_podman quadlet list
+    assert "$output" !~ "one.container" "application quadlet one.container should be removed"
+    assert "$output" !~ "two.container" "application quadlet two.container should be removed"
+
+    if test -d "$install_dir/$app_name"; then
+        die "application directory should not exist after --all --recursive removal"
+    fi
 }
