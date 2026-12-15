@@ -243,7 +243,7 @@ github.com/distribution/reference
 ## explicit
 github.com/docker/distribution/registry/api/errcode
 github.com/docker/distribution/registry/api/v2
-# github.com/docker/docker-credential-helpers v0.9.13
+# github.com/docker/docker-credential-helpers v0.9.14
 ## explicit; go 1.21
 github.com/docker/docker-credential-helpers/client
 github.com/docker/docker-credential-helpers/credentials
@@ -363,7 +363,7 @@ github.com/json-iterator/go
 # github.com/kevinburke/ssh_config v1.5.0
 ## explicit; go 1.18
 github.com/kevinburke/ssh_config
-# github.com/klauspost/compress v1.20.5
+# github.com/klauspost/compress v1.21.0
 ## explicit; go 1.25
 github.com/klauspost/compress
 github.com/klauspost/compress/flate
@@ -371,11 +371,12 @@ github.com/klauspost/compress/fse
 github.com/klauspost/compress/huff0
 github.com/klauspost/compress/internal/cpuinfo
 github.com/klauspost/compress/internal/le
+github.com/klauspost/compress/internal/pool
 github.com/klauspost/compress/internal/regmask
 github.com/klauspost/compress/internal/snapref
 github.com/klauspost/compress/zstd
 github.com/klauspost/compress/zstd/internal/xxhash
-# github.com/klauspost/pgzip v1.3.0
+# github.com/klauspost/pgzip v1.3.1
 ## explicit; go 1.25
 github.com/klauspost/pgzip
 # github.com/kr/fs v0.1.0
@@ -398,7 +399,7 @@ github.com/mattn/go-runewidth
 # github.com/mattn/go-shellwords v1.0.17
 ## explicit; go 1.13
 github.com/mattn/go-shellwords
-# github.com/mattn/go-sqlite3 v1.14.53
+# github.com/mattn/go-sqlite3 v1.14.55
 ## explicit; go 1.21
 github.com/mattn/go-sqlite3
 # github.com/mdlayher/socket v0.8.0
@@ -698,8 +699,8 @@ github.com/ulikunitz/xz/lzma
 ## explicit; go 1.21
 github.com/varlink/go/varlink
 github.com/varlink/go/varlink/internal/ctxio
-# github.com/vbatts/tar-split v0.12.3
-## explicit; go 1.22.0
+# github.com/vbatts/tar-split v0.12.5
+## explicit; go 1.23
 github.com/vbatts/tar-split/archive/tar
 github.com/vbatts/tar-split/tar/asm
 github.com/vbatts/tar-split/tar/storage
@@ -812,7 +813,7 @@ go.podman.io/buildah/pkg/tmpdir
 go.podman.io/buildah/pkg/util
 go.podman.io/buildah/pkg/volumes
 go.podman.io/buildah/util
-# go.podman.io/common v0.70.1-0.20261205053309-67e03cef1ddb
+# go.podman.io/common v0.70.1-0.20261212231600-cdca706393d0
 ## explicit; go 1.26.0
 go.podman.io/common/internal
 go.podman.io/common/libimage
@@ -879,7 +880,7 @@ go.podman.io/common/pkg/umask
 go.podman.io/common/pkg/util
 go.podman.io/common/pkg/version
 go.podman.io/common/version
-# go.podman.io/image/v5 v5.42.2-0.20261205053309-67e03cef1ddb
+# go.podman.io/image/v5 v5.42.2-0.20261212231600-cdca706393d0
 ## explicit; go 1.26.0
 go.podman.io/image/v5/copy
 go.podman.io/image/v5/directory
@@ -957,7 +958,7 @@ go.podman.io/image/v5/transports
 go.podman.io/image/v5/transports/alltransports
 go.podman.io/image/v5/types
 go.podman.io/image/v5/version
-# go.podman.io/storage v1.65.2-0.20261205053309-67e03cef1ddb
+# go.podman.io/storage v1.65.2-0.20261212231600-cdca706393d0
 ## explicit; go 1.26.0
 go.podman.io/storage
 go.podman.io/storage/drivers
